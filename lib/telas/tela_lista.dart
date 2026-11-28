@@ -22,7 +22,45 @@ class _TelaListaState extends State<TelaLista> {
   final _campoRapido = TextEditingController();
 
   List<ItemCompra> _itens = <ItemCompra>[];
+  String _categoriaFiltro = 'Todas';
   bool _carregando = true;
+
+  Widget _filtrosCategorias() {
+    final categorias = [
+      'Todas',
+      ...categoriasDisponiveis,
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: categorias.map((categoria) {
+          final selecionada = _categoriaFiltro == categoria;
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(categoria),
+              selected: selecionada,
+              onSelected: (_) {
+                setState(() {
+                  _categoriaFiltro = categoria;
+                });
+              },
+              selectedColor: Tema.verde,
+              backgroundColor: Tema.fundo,
+              labelStyle: TextStyle(
+                color: selecionada ? Colors.white : Tema.tinta,
+                fontWeight: FontWeight.w600,
+              ),
+              side: BorderSide.none,
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -204,9 +242,20 @@ class _TelaListaState extends State<TelaLista> {
     final blocos = <Widget>[];
 
     if (tudoPronto) blocos.add(_avisoConcluido(total));
+    blocos.add(const SizedBox(height: 16));
+
+    blocos.add(_filtrosCategorias());
+
+    blocos.add(const SizedBox(height: 8));
 
     for (final categoria in categoriasDisponiveis) {
+      // Ignora categorias que não foram selecionadas.
+      if (_categoriaFiltro != 'Todas' && _categoriaFiltro != categoria) {
+        continue;
+      }
+
       final doGrupo = _itens.where((i) => i.categoria == categoria).toList();
+
       if (doGrupo.isEmpty) continue;
 
       blocos.add(Padding(
@@ -269,7 +318,8 @@ class _TelaListaState extends State<TelaLista> {
           Container(
             width: 24,
             height: 24,
-            decoration: const BoxDecoration(color: Tema.verdeClaro, shape: BoxShape.circle),
+            decoration: const BoxDecoration(
+                color: Tema.verdeClaro, shape: BoxShape.circle),
             child: const Icon(Icons.check, size: 15, color: Colors.white),
           ),
           const SizedBox(width: 12),
@@ -278,7 +328,10 @@ class _TelaListaState extends State<TelaLista> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('Compra concluída!',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tema.verde)),
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Tema.verde)),
                 const SizedBox(height: 3),
                 Text('Todos os $total itens foram comprados.',
                     style: const TextStyle(fontSize: 11.5, color: Tema.fraco)),
@@ -291,7 +344,8 @@ class _TelaListaState extends State<TelaLista> {
               backgroundColor: Tema.verde,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9)),
             ),
             child: const Text('Limpar', style: TextStyle(fontSize: 13)),
           ),
@@ -319,7 +373,8 @@ class _TelaListaState extends State<TelaLista> {
                 hintStyle: const TextStyle(color: Tema.apagado, fontSize: 14),
                 filled: true,
                 fillColor: Tema.fundo,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: Tema.linha),
@@ -328,7 +383,8 @@ class _TelaListaState extends State<TelaLista> {
             ),
           ),
           const SizedBox(width: 10),
-          _botao(Icons.ios_share, _compartilhar, fundo: Tema.fundo, cor: Tema.verde),
+          _botao(Icons.ios_share, _compartilhar,
+              fundo: Tema.fundo, cor: Tema.verde),
           const SizedBox(width: 8),
           _botao(Icons.add, _abrirFolha, fundo: Tema.verde, cor: Colors.white),
         ],
@@ -386,7 +442,10 @@ class _ListaVazia extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             const Text('Sua lista começa aqui',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: Tema.tinta)),
+                style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: Tema.tinta)),
             const SizedBox(height: 9),
             const Text(
               'Os itens adicionados ficam salvos automaticamente '
