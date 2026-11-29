@@ -6,9 +6,12 @@ import '../tema.dart';
 /// Folha que sobe de baixo para cadastrar um item com quantidade e categoria.
 ///
 /// Devolve o ItemCompra pronto por Navigator.pop, ou null se o usuario
-/// fechar sem confirmar. Quem chama decide o que fazer com o resultado.
+/// fechar sem confirmar. Quem chama decide o que fazer com o resultado —
+/// a folha nao grava nada no banco.
 class FolhaNovoItem extends StatefulWidget {
-  const FolhaNovoItem({super.key});
+  final String listaId;
+
+  const FolhaNovoItem({super.key, required this.listaId});
 
   @override
   State<FolhaNovoItem> createState() => _FolhaNovoItemState();
@@ -31,6 +34,7 @@ class _FolhaNovoItemState extends State<FolhaNovoItem> {
     if (nome.isEmpty) return;
     Navigator.of(context).pop(
       ItemCompra.novo(
+        listaId: widget.listaId,
         nome: nome,
         quantidade: _quantidade.text.trim(),
         categoria: _categoria,
@@ -84,10 +88,7 @@ class _FolhaNovoItemState extends State<FolhaNovoItem> {
 
             const Text('QUANTIDADE', style: Tema.campo),
             const SizedBox(height: 8),
-            TextField(
-              controller: _quantidade,
-              decoration: _decoracao('500g'),
-            ),
+            TextField(controller: _quantidade, decoration: _decoracao('500g')),
             const SizedBox(height: 18),
 
             const Text('CATEGORIA', style: Tema.campo),
@@ -106,9 +107,7 @@ class _FolhaNovoItemState extends State<FolhaNovoItem> {
                 onPressed: _confirmar,
                 style: FilledButton.styleFrom(
                   backgroundColor: Tema.verde,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: const Text('Adicionar à lista',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),

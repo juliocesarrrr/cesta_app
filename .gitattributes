@@ -1,2 +1,13 @@
-# Auto detect text files and perform LF normalization
+# Normaliza quebras de linha entre Windows, Linux e macOS.
 * text=auto
+
+# As pastas abaixo sao geradas pelo "flutter create" e nao fazem parte do
+# codigo escrito neste projeto. Marcar como "vendored" faz o GitHub
+# ignora-las na contagem de linguagens, para a barra do repositorio
+# mostrar o que realmente foi escrito aqui: Dart.
+android/** linguist-vendored
+ios/**     linguist-vendored
+linux/**   linguist-vendored
+macos/**   linguist-vendored
+windows/** linguist-vendored
+web/**     linguist-vendored

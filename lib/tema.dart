@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Cores e estilos do app, reunidos em um lugar so.
+/// Cores e estilos do aplicativo, reunidos em um lugar so.
 /// Os valores seguem o prototipo feito no Figma.
 class Tema {
   static const verde = Color(0xFF12574A);
@@ -29,10 +29,13 @@ class Tema {
         surface: papel,
       ),
       textTheme: base.textTheme.apply(bodyColor: tinta, displayColor: tinta),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: verde,
+        foregroundColor: Colors.white,
+      ),
     );
   }
 
-  /// Marca do app, no topo de todas as telas.
   static const marca = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w700,
@@ -43,7 +46,6 @@ class Tema {
   static const titulo = TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: tinta);
   static const rotulo = TextStyle(fontSize: 12, color: fraco);
 
-  /// Cabecalho de categoria: maiusculas pequenas, como no prototipo.
   static const grupo = TextStyle(
     fontSize: 10.5,
     fontWeight: FontWeight.w700,
@@ -51,7 +53,6 @@ class Tema {
     letterSpacing: 1.1,
   );
 
-  /// Rotulo acima dos campos da folha de cadastro.
   static const campo = TextStyle(
     fontSize: 10.5,
     fontWeight: FontWeight.w700,

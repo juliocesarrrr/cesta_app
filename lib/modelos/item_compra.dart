@@ -1,11 +1,11 @@
-import 'dart:convert';
-
-/// Um item da lista de compras.
+/// Um item de uma lista de compras.
 ///
-/// A classe sabe se converter para Map e voltar, que e o que permite
-/// gravar a lista inteira no aparelho como texto JSON.
+/// Cada campo corresponde a uma coluna da tabela "itens" do banco.
+/// O objeto e imutavel: marcar como comprado nao altera o item, cria
+/// uma copia com o campo trocado.
 class ItemCompra {
   final String id;
+  final String listaId;
   final String nome;
   final String quantidade;
   final String categoria;
@@ -13,30 +13,29 @@ class ItemCompra {
 
   const ItemCompra({
     required this.id,
+    required this.listaId,
     required this.nome,
     this.quantidade = '',
     this.categoria = 'Outros',
     this.comprado = false,
   });
 
-  /// Gera um id simples a partir do relogio. Serve para diferenciar dois
-  /// itens de mesmo nome sem precisar de pacote externo.
+  /// Cria um item novo, gerando o identificador a partir do relogio.
   factory ItemCompra.novo({
+    required String listaId,
     required String nome,
     String quantidade = '',
     String categoria = 'Outros',
   }) {
     return ItemCompra(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
+      listaId: listaId,
       nome: nome,
       quantidade: quantidade,
       categoria: categoria,
     );
   }
 
-  /// Devolve uma copia com um ou outro campo trocado.
-  /// Em Dart o objeto e imutavel, entao "marcar como comprado" na verdade
-  /// cria um item novo com comprado: true.
   ItemCompra copiarCom({
     String? nome,
     String? quantidade,
@@ -45,6 +44,7 @@ class ItemCompra {
   }) {
     return ItemCompra(
       id: id,
+      listaId: listaId,
       nome: nome ?? this.nome,
       quantidade: quantidade ?? this.quantidade,
       categoria: categoria ?? this.categoria,
@@ -52,31 +52,30 @@ class ItemCompra {
     );
   }
 
-  Map<String, dynamic> paraMapa() => {
+  /// Converte para o formato que o sqflite grava: um mapa coluna/valor.
+  /// O SQLite nao tem tipo booleano, entao "comprado" vira 1 ou 0.
+  Map<String, Object?> paraLinha() => {
         'id': id,
+        'lista_id': listaId,
         'nome': nome,
         'quantidade': quantidade,
         'categoria': categoria,
-        'comprado': comprado,
+        'comprado': comprado ? 1 : 0,
       };
 
-  factory ItemCompra.doMapa(Map<String, dynamic> m) => ItemCompra(
-        id: m['id'] as String,
-        nome: m['nome'] as String,
-        quantidade: (m['quantidade'] as String?) ?? '',
-        categoria: (m['categoria'] as String?) ?? 'Outros',
-        comprado: (m['comprado'] as bool?) ?? false,
+  /// Reconstroi o objeto a partir de uma linha devolvida pelo SELECT.
+  factory ItemCompra.daLinha(Map<String, Object?> l) => ItemCompra(
+        id: l['id'] as String,
+        listaId: l['lista_id'] as String,
+        nome: l['nome'] as String,
+        quantidade: (l['quantidade'] as String?) ?? '',
+        categoria: (l['categoria'] as String?) ?? 'Outros',
+        comprado: (l['comprado'] as int? ?? 0) == 1,
       );
-
-  String paraJson() => json.encode(paraMapa());
-
-  factory ItemCompra.doJson(String texto) =>
-      ItemCompra.doMapa(json.decode(texto) as Map<String, dynamic>);
 }
 
-/// Categorias oferecidas na tela de cadastro, na ordem em que aparecem
-/// na lista. A ordem daqui e a ordem dos grupos na tela, e as mesmas
-/// cinco do prototipo.
+/// Categorias oferecidas no cadastro, na ordem em que os grupos
+/// aparecem na tela.
 const categoriasDisponiveis = <String>[
   'Hortifruti',
   'Padaria',

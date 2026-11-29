@@ -1,59 +1,104 @@
 # Cesta — lista de compras
 
-Aplicativo em Dart/Flutter para montar a lista de compras, marcar o que já foi
-pego e enviar a lista pronta para outra pessoa.
+Aplicativo em Dart/Flutter para organizar compras: várias listas, itens por
+categoria, filtro por situação, e envio da lista pronta para outra pessoa.
+
+Tudo fica gravado num banco de dados SQLite dentro do próprio aparelho.
+
+O que mudou em cada versão está em [CHANGELOG.md](CHANGELOG.md), e a
+atualização mais recente, com telas e explicações, em
+[docs/atualizacao-v2.md](docs/atualizacao-v2.md).
+
+![Telas do aplicativo](docs/imagens/00-antes-e-depois.png)
 
 ## Requisitos do projeto atendidos
 
 A lista do trabalho pede pelo menos um item. Este projeto entrega **dois**:
 
-**1. Banco de dados local.** A lista é gravada no próprio aparelho com o pacote
-`shared_preferences`, um armazenamento de chave e valor mantido pelo sistema
-operacional. A lista inteira vira uma lista de textos JSON sob a chave
-`itens_da_lista`, e é lida de volta quando o app abre. Fechar o app não perde
-nada. Toda essa lógica fica em `lib/servicos/repositorio_lista.dart`.
+**1. Banco de dados local — SQLite.** Os dados ficam em duas tabelas
+relacionadas, com chave estrangeira e exclusão em cascata. Toda a estrutura
+está em `lib/dados/banco.dart`:
 
-**2. Compartilhamento.** O botão de compartilhar abre uma folha com a prévia do
-texto e três destinos, como no protótipo: WhatsApp, e-mail e copiar. O ícone no
-topo da folha abre o menu do sistema, que cobre qualquer outro aplicativo
-instalado. As chamadas estão em `lib/telas/folha_compartilhar.dart`:
-
-```dart
-final resultado = await SharePlus.instance.share(
-  ShareParams(text: widget.texto, subject: 'Compras da semana'),
+```sql
+CREATE TABLE listas (
+  id        TEXT PRIMARY KEY,
+  nome      TEXT NOT NULL,
+  criada_em TEXT NOT NULL
 );
+
+CREATE TABLE itens (
+  id         TEXT PRIMARY KEY,
+  lista_id   TEXT NOT NULL,
+  nome       TEXT NOT NULL,
+  quantidade TEXT NOT NULL DEFAULT '',
+  categoria  TEXT NOT NULL DEFAULT 'Outros',
+  comprado   INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (lista_id) REFERENCES listas (id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_itens_lista ON itens (lista_id);
 ```
 
-Se o menu não estiver disponível (o que pode acontecer no navegador), o app cai
-automaticamente para a área de transferência e avisa o usuário na tela.
+As consultas são SQL de verdade. A da tela inicial, por exemplo, traz cada
+lista já com a contagem de itens:
 
-O app **não usa internet**. Funciona em modo avião, o que elimina o risco de a
-rede da faculdade derrubar a apresentação.
+```sql
+SELECT  l.id, l.nome, l.criada_em,
+        COUNT(i.id)                  AS total_itens,
+        COALESCE(SUM(i.comprado), 0) AS itens_comprados
+FROM    listas l
+LEFT JOIN itens i ON i.lista_id = l.id
+GROUP BY l.id, l.nome, l.criada_em
+ORDER BY l.criada_em DESC
+```
+
+**2. Compartilhamento.** O botão de compartilhar monta o texto da lista e
+oferece três destinos: WhatsApp, e-mail e copiar. Se o navegador não suportar
+o menu do sistema, o aplicativo detecta e copia sozinho, avisando na tela.
+
+O aplicativo **não usa internet** para funcionar. Só o botão do WhatsApp abre
+um endereço externo, e isso é opcional.
 
 ## Estrutura do código
 
 ```
 lib/
 ├── main.dart                        Ponto de entrada e tema
-├── tema.dart                        Cores e estilos reunidos em um lugar
-├── modelos/item_compra.dart         O item e a lista de categorias
+├── tema.dart                        Cores e estilos em um lugar só
+├── dados/
+│   ├── banco.dart                   Abre o SQLite e cria as tabelas
+│   └── plataforma/
+│       ├── configurar.dart          Escolhe a versão certa por plataforma
+│       ├── banco_nativo.dart        Android, iOS, Windows, Linux, macOS
+│       └── banco_web.dart           Navegador (SQLite em WebAssembly)
+├── modelos/
+│   ├── lista_compras.dart           Uma lista, com progresso e totais
+│   ├── item_compra.dart             Um item e as categorias
+│   └── filtro.dart                  Regra do filtro (função pura)
 ├── servicos/
-│   ├── repositorio_lista.dart       Grava e lê a lista no aparelho
+│   ├── repositorio_listas.dart      SQL das listas
+│   ├── repositorio_itens.dart       SQL dos itens
 │   └── texto_lista.dart             Monta o texto do compartilhamento
 ├── telas/
-│   ├── tela_lista.dart              Tela principal
-│   ├── folha_novo_item.dart         Folha de cadastro que sobe de baixo
-│   └── folha_compartilhar.dart      Prévia do texto, destinos e plano B
-└── widgets/linha_item.dart          Uma linha da lista
-test/texto_lista_test.dart           Testes automatizados
+│   ├── tela_listas.dart             Minhas listas
+│   ├── tela_itens.dart              Itens de uma lista, com filtro
+│   ├── folha_nova_lista.dart        Criar ou renomear lista
+│   ├── folha_novo_item.dart         Cadastro de item
+│   └── folha_compartilhar.dart      Prévia e destinos do envio
+└── widgets/
+    ├── cartao_lista.dart            Cartão de lista na tela inicial
+    ├── barra_filtros.dart           Etiquetas de filtro
+    └── linha_item.dart              Uma linha da lista
+test/
+├── filtro_test.dart                 Regra do filtro
+├── texto_lista_test.dart            Texto compartilhado e conversão do item
+└── lista_compras_test.dart          Progresso e porcentagem
 ```
 
 A separação segue uma regra: **a tela não sabe onde os dados moram**. Ela pede
-"carregar" e "salvar" ao repositório. Se um dia a lista precisar ir para um
-banco SQL ou para um servidor, só `repositorio_lista.dart` muda — nenhuma tela
-é tocada. É o mesmo motivo de `texto_lista.dart` existir separado: o formato do
-texto compartilhado pode mudar sem mexer na interface, e dá para testá-lo sem
-abrir o aplicativo.
+"carregar", "inserir" e "apagar" aos repositórios, que são os únicos que
+escrevem SQL. Se um dia a lista precisar ir para um servidor, só os arquivos
+de `servicos/` e `dados/` mudam — nenhuma tela é tocada.
 
 ## Como rodar
 
@@ -61,33 +106,28 @@ abrir o aplicativo.
 cd cesta_app
 flutter create --project-name cesta_app .
 flutter pub get
+```
+
+**Passo obrigatório para rodar no navegador.** O SQLite não existe no Chrome,
+então ele roda compilado em WebAssembly. Este comando baixa os dois arquivos
+necessários para dentro da pasta `web`:
+
+```bash
+dart run sqflite_common_ffi_web:setup
+```
+
+Ele cria `web/sqlite3.wasm` e `web/sqflite_sw.js`. **Os dois precisam ser
+enviados ao repositório** — sem eles o aplicativo abre e quebra ao tentar ler
+o banco. Rode o comando uma vez e confira que os arquivos apareceram.
+
+Depois:
+
+```bash
 flutter run -d chrome
 ```
 
-O `flutter create` gera as pastas de plataforma (android, ios, web) sem apagar
-o que está em `lib/`. Se reclamar que a pasta não está vazia, pode ignorar.
-
-### Rodando no Chrome
-
-O app foi preparado para funcionar no navegador:
-
-- **O salvamento funciona normalmente.** Na web, o `shared_preferences` grava no
-  armazenamento local do próprio navegador. Recarregue a página com F5 e os
-  itens continuam lá — é essa a demonstração do requisito de banco local.
-- **O compartilhamento tem plano B.** O botão abre uma folha com a prévia do
-  texto e dois caminhos: "Enviar", que chama o menu de compartilhamento do
-  navegador, e "Copiar", que joga a lista na área de transferência. Se o
-  navegador não tiver o menu de compartilhamento disponível, o app detecta a
-  falha, copia sozinho e avisa na tela. Assim o requisito sempre tem o que
-  mostrar.
-
-Duas observações técnicas que valem para a apresentação:
-
-1. O envio é disparado direto pelo toque no botão, sem nenhuma operação
-   assíncrona antes. Navegadores só liberam a API de compartilhamento quando
-   ela parte de um gesto do usuário — adiar a chamada faria ela falhar.
-2. Os dados ficam no navegador em que o app foi aberto. Se você limpar os dados
-   do site ou usar uma janela anônima, a lista começa vazia.
+No Android e no iOS esse passo não é necessário: o SQLite já faz parte do
+sistema.
 
 ### Testes
 
@@ -95,55 +135,60 @@ Duas observações técnicas que valem para a apresentação:
 flutter test
 ```
 
-Os testes conferem o texto gerado para compartilhamento e a conversão do item
-para JSON e de volta.
+São dezesseis testes cobrindo a regra do filtro, o texto do compartilhamento,
+a conversão do item para as colunas do banco e as contas de progresso.
 
-## Telas e onde estão no código
+## As telas
 
-| # | Tela | Onde está | O que acontece |
-| --- | --- | --- | --- |
-| 1 | Lista vazia | `tela_lista.dart` → `_ListaVazia` | Primeiro uso, antes de existir qualquer item |
-| 2 | Lista | `tela_lista.dart` → `_corpoLista` | Itens agrupados por categoria, com progresso no topo |
-| 3 | Adicionar item | `folha_novo_item.dart` | Nome, quantidade e categoria |
-| 4 | Compra concluída | `tela_lista.dart` → `_cartaoConcluido` | Aparece quando tudo está marcado |
-| 5 | Compartilhar | `_compartilhar()` | Menu do sistema operacional |
-| 6 | Apagar item | `Dismissible` em `_corpoLista` | Arrastar para o lado, com opção de desfazer |
+| Tela | Arquivo | O que faz |
+| --- | --- | --- |
+| Minhas listas | `tela_listas.dart` | Todas as listas, com progresso de cada uma |
+| Nova lista | `folha_nova_lista.dart` | Cria ou renomeia uma lista |
+| Itens | `tela_itens.dart` | Itens agrupados por categoria, com filtro |
+| Novo item | `folha_novo_item.dart` | Nome, quantidade e categoria |
+| Compartilhar | `folha_compartilhar.dart` | Prévia do texto e destinos |
 
-## Correspondência com o protótipo
+## Telas
 
-O layout do código segue o protótipo feito no Figma: marca "CESTA" no topo,
-progresso com contagem e porcentagem, categorias em maiúsculas, etiquetas de
-categoria no cadastro, e os três destinos na folha de compartilhamento. As
-cinco categorias são as mesmas nos dois.
+| Minhas listas | Itens com filtro | Filtro ativo |
+| --- | --- | --- |
+| <img src="docs/imagens/01-minhas-listas.png" width="230" alt="Tela de listas"> | <img src="docs/imagens/02-itens-da-lista.png" width="230" alt="Itens da lista"> | <img src="docs/imagens/03-filtro-faltam.png" width="230" alt="Filtro por situação"> |
 
-## Pontos que valem citar na apresentação
+| Filtro por categoria | Novo item | Compartilhar |
+| --- | --- | --- |
+| <img src="docs/imagens/04-filtro-categoria.png" width="230" alt="Filtro por categoria"> | <img src="docs/imagens/05-novo-item.png" width="230" alt="Cadastro de item"> | <img src="docs/imagens/06-compartilhar.png" width="230" alt="Compartilhamento"> |
 
-- **Toda mudança passa por um único método** (`_aplicar`), que atualiza a tela e
-  grava no aparelho na mesma linha. Isso evita o erro clássico de alterar a
-  lista e esquecer de salvar.
-- **O item é imutável.** Marcar como comprado não altera o objeto: cria uma
-  cópia com `copiarCom(comprado: true)`. É o padrão que o Flutter espera e
-  facilita comparar estados.
-- **Apagar tem desfazer.** A remoção mostra um aviso com o botão "Desfazer", que
-  devolve a lista anterior — um detalhe de acabamento que quase nenhum trabalho
-  de faculdade tem.
-- **Um registro corrompido não derruba a lista.** A leitura ignora o item
-  inválido e continua carregando o resto.
+## Decisões que valem explicar
+
+**Duas tabelas em vez de uma.** Cada item pertence a uma lista pela coluna
+`lista_id`. A chave estrangeira com `ON DELETE CASCADE` faz o banco apagar os
+itens sozinho quando a lista é removida — não existe código Dart fazendo essa
+limpeza, é o próprio SQLite que garante.
+
+**O filtro é uma função pura.** `aplicarFiltro` recebe a lista e os critérios
+e devolve a lista filtrada, sem tocar em tela nem em banco. É por isso que dá
+para testar toda a regra sem abrir o aplicativo.
+
+**A escolha do filtro não vai para o banco.** É uma decisão do momento, não um
+dado do usuário. Guardar isso seria confundir estado de tela com informação.
+
+**Importação condicional por plataforma.** O arquivo `configurar.dart` usa
+`export ... if (dart.library.js_interop)` para que o código de navegador não
+entre no aplicativo de celular, e vice-versa. A decisão acontece na
+compilação, não em tempo de execução.
+
+**Sem barra de digitação na tela da lista.** O cadastro acontece por um botão
+flutuante que abre a folha com nome, quantidade e categoria. Um campo solto no
+rodapé convidava a cadastrar item sem categoria, o que estragava o
+agrupamento e o filtro.
 
 ## Versões dos pacotes
 
-Conferidas na documentação oficial em setembro de 2026:
+Conferidas na documentação oficial em novembro de 2026:
 
-- `shared_preferences` 2.5.5 — usando a API `SharedPreferencesAsync`, que é a
-  recomendada atualmente (a antiga `SharedPreferences.getInstance()` ainda
-  funciona, mas está marcada como legada).
-- `share_plus` 13.3.0 — usando `SharePlus.instance.share(ShareParams(...))`. O
-  antigo `Share.share('texto')` que aparece na maioria dos tutoriais da internet
-  está **obsoleto** nesta versão.
-- `url_launcher` 6.3.2 — usando `launchUrl(Uri)`, que substituiu o antigo
-  `launch(String)`. É o que abre o WhatsApp (por `wa.me`) e o aplicativo de
-  e-mail (por `mailto:`).
-
-Se o `flutter pub get` instalar uma versão diferente e alguma chamada acusar
-erro, o caminho é abrir a página do pacote no pub.dev e conferir o exemplo do
-README — foi exatamente assim que estas duas chamadas foram verificadas.
+- `sqflite` 2.4.6 — SQLite em Android, iOS e macOS.
+- `sqflite_common_ffi_web` 1.2.2 — SQLite no navegador. O próprio pacote se
+  declara experimental; funciona, mas é mais lento que o nativo.
+- `share_plus` 13.3.0 — usa `SharePlus.instance.share(ShareParams(...))`. O
+  antigo `Share.share('texto')` dos tutoriais está obsoleto.
+- `url_launcher` 6.3.2 — usa `launchUrl(Uri)`, que substituiu `launch(String)`.

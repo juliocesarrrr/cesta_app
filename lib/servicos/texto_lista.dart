@@ -1,19 +1,18 @@
 import '../modelos/item_compra.dart';
 
-/// Monta o texto que sai do app quando o usuario compartilha a lista.
+/// Monta o texto que sai do aplicativo quando o usuario compartilha.
 ///
-/// Fica separado da tela por dois motivos: o formato do texto pode mudar
-/// sem mexer na interface, e assim da para testar o resultado sem abrir
-/// o aplicativo (ver test/texto_lista_test.dart).
+/// Fica separado das telas por dois motivos: o formato pode mudar sem
+/// mexer na interface, e assim da para testar o resultado sem abrir o
+/// aplicativo (ver test/texto_lista_test.dart).
 class TextoLista {
-  static String montar(List<ItemCompra> itens, {String titulo = 'Cesta - Compras da semana'}) {
+  static String montar(List<ItemCompra> itens, {required String titulo}) {
     if (itens.isEmpty) {
-      return '$titulo\n\nA lista esta vazia.';
+      return 'Cesta - $titulo\n\nA lista esta vazia.';
     }
 
-    final linhas = <String>[titulo, ''];
+    final linhas = <String>['Cesta - $titulo', ''];
 
-    // Agrupa por categoria, respeitando a ordem de categoriasDisponiveis.
     for (final categoria in categoriasDisponiveis) {
       final doGrupo = itens.where((i) => i.categoria == categoria).toList();
       if (doGrupo.isEmpty) continue;
@@ -21,7 +20,7 @@ class TextoLista {
       linhas.add(categoria);
       for (final item in doGrupo) {
         final marca = item.comprado ? '[x]' : '[ ]';
-        final quantidade = item.quantidade.isEmpty ? '' : ' — ${item.quantidade}';
+        final quantidade = item.quantidade.isEmpty ? '' : ' - ${item.quantidade}';
         linhas.add('$marca ${item.nome}$quantidade');
       }
       linhas.add('');
